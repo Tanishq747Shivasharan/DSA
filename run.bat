@@ -5,6 +5,12 @@ rem Usage:  run.bat <source-file> [c|cpp]
 rem   The language is picked from the file extension (.c = C, .cpp/.cc/.cxx = C++).
 rem   Pass c or cpp as a second argument to override it.
 rem
+rem Safety limits, so a buggy program can never freeze your editor.
+rem Change them for one run like this:  set TIME_LIMIT=10 ^& run.bat main.cpp
+rem   TIME_LIMIT  seconds the program may run              (default 5)
+rem   MEM_MB      memory the program may use, in MB        (default 1024)
+rem   OUT_MB      largest output.txt allowed, in MB        (default 5)
+rem
 rem Optional: set CC / CXX to use a specific compiler.
 
 setlocal EnableExtensions
@@ -16,6 +22,10 @@ set "SRC=%~1"
 set "LANGOPT=%~2"
 set "IN=%~dp0input.txt"
 set "OUT=%~dp0output.txt"
+
+if not defined TIME_LIMIT set "TIME_LIMIT=5"
+if not defined MEM_MB set "MEM_MB=1024"
+if not defined OUT_MB set "OUT_MB=5"
 
 if not exist "%SRC%" goto nosrc
 if not exist "%IN%" goto noinput
@@ -76,7 +86,16 @@ set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" goto compilefail
 if not exist "%EXE%" goto compilefail
 
-"%EXE%" < "%IN%" > "%OUT%"
+rem ---- Run with limits (PowerShell is built into Windows) ----
+rem It starts the program, then checks every 0.1 s and kills it if it runs too long,
+rem uses too much memory, or writes too much output.
+set "DSA_EXE=%EXE%"
+set "DSA_IN=%IN%"
+set "DSA_OUT=%OUT%"
+set "DSA_TL=%TIME_LIMIT%"
+set "DSA_MEM=%MEM_MB%"
+set "DSA_OUTMB=%OUT_MB%"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Start-Process -FilePath $env:DSA_EXE -RedirectStandardInput $env:DSA_IN -RedirectStandardOutput $env:DSA_OUT -NoNewWindow -PassThru; $null=$p.Handle; $sw=[Diagnostics.Stopwatch]::StartNew(); $why=''; while(-not $p.HasExited){ Start-Sleep -Milliseconds 100; if($sw.Elapsed.TotalSeconds -gt [double]$env:DSA_TL){$why='time'} elseif((Get-Item -LiteralPath $env:DSA_OUT).Length -gt ([long]$env:DSA_OUTMB*1MB)){$why='output'} else {$p.Refresh(); if($p.PeakWorkingSet64 -gt ([long]$env:DSA_MEM*1MB)){$why='memory'}}; if($why){ try{$p.Kill()}catch{}; break } }; $p.WaitForExit(); $e=[Console]::Error; if($why -eq 'time'){ $e.WriteLine('Time limit exceeded: stopped after '+$env:DSA_TL+'s (probably an infinite loop).'); $e.WriteLine('Allow more time with: set TIME_LIMIT=10 & run.bat <file>'); exit 124 } elseif($why -eq 'memory'){ $e.WriteLine('Memory limit exceeded: stopped at '+$env:DSA_MEM+' MB (check for runaway allocation or recursion).'); exit 137 } elseif($why -eq 'output'){ $e.WriteLine('Output too large: stopped at '+$env:DSA_OUTMB+' MB (probably an infinite print loop).'); exit 153 }; $c=$p.ExitCode; if($c -eq -1073741571){ $e.WriteLine('Stack overflow: infinite or very deep recursion.') } elseif($c -eq -1073741819){ $e.WriteLine('Access violation: bad array index or null pointer.') } elseif($c -eq -1073741676){ $e.WriteLine('Division by zero.') }; exit $c"
 set "RC=%ERRORLEVEL%"
 del "%EXE%" >nul 2>nul
 

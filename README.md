@@ -70,6 +70,16 @@ Open `input.txt` and type exactly what your program would read from the keyboard
 
 Here the first number is the count of test cases, followed by one pair per line. The scripts do not parse the file, so the format is whatever your program expects.
 
+**Your program must actually read the input.** Numbers written directly in `main()` (like `checkPrime(5)`) ignore `input.txt`. Read them with `cin` / `scanf` instead:
+
+```cpp
+int t; cin >> t;          // number of test cases
+while (t--) {
+    int n; cin >> n;      // one test case
+    cout << n << "\n";
+}
+```
+
 ## Running a program
 
 Run these from the repo root, in the VS Code terminal (`` Ctrl+` ``).
@@ -112,6 +122,26 @@ Then run `./run.sh sum_pairs.cpp` (or `.\run.bat sum_pairs.cpp`). `output.txt` b
 110
 ```
 
+## Safety limits (infinite loops, stack overflow, memory)
+
+A buggy program can never freeze VS Code, because the scripts stop it automatically:
+
+| Problem | What happens | Exit status |
+|---|---|---|
+| Infinite loop | Stopped after 5 seconds | 124 |
+| Infinite printing | Stopped when `output.txt` reaches 5 MB | 153 |
+| Using too much memory | Stopped at 1024 MB | 134 (Linux/macOS) / 137 (Windows) |
+| Infinite recursion (stack overflow) | The OS crashes it at once, with a clear message | 139 (Linux/macOS) |
+
+The terminal says which one happened. If your program legitimately needs more, raise the limit for one run:
+
+```
+TIME_LIMIT=10 MEM_MB=2048 ./run.sh main.cpp          # Linux / macOS
+set TIME_LIMIT=10 & set MEM_MB=2048 & run.bat main.cpp   # Windows
+```
+
+Notes: if a program is killed, `output.txt` only holds what it had already flushed. `endl` flushes; plain `"\n"` may not, so the last lines can be missing. On macOS the memory limit may not be enforced; the time and output limits always are.
+
 ## Viewing the output
 
 In VS Code, open `input.txt`, then drag `output.txt` to the right side of the editor (or press `Ctrl+\` to split). VS Code reloads `output.txt` by itself after every run, so edit the input, run again, and the output updates.
@@ -128,5 +158,7 @@ In VS Code, open `input.txt`, then drag `output.txt` to the right side of the ed
 | `cannot tell if ... is C or C++` | Add `c` or `cpp` after the file name. |
 | `output.txt` is empty after a successful run | Your program printed nothing. Check that it uses `cout`/`printf` and that it reads the input in the format you typed. |
 | `Program exited with status N` | Your program returned a non-zero code. Status `139` on Linux/macOS usually means a segmentation fault (bad array index, null pointer). |
-| Program seems stuck | It is probably in an infinite loop, or waiting for more numbers than `input.txt` has. Press `Ctrl+C` and check your loop and input. |
+| `Time limit exceeded` | Infinite loop, or the code is too slow for the input. Check loop conditions, or raise `TIME_LIMIT` if the work is genuinely big. |
+| `Output too large` | An infinite print loop. Check the loop that contains `cout` / `printf`. |
+| Program seems stuck | It cannot hang for more than the time limit. If it ends with no output, it may be reading more numbers than `input.txt` has. |
 | Your program asks for input but gets none | Make sure `input.txt` is saved (the dot on its tab means unsaved changes). |
