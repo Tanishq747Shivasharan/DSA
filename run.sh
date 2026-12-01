@@ -65,12 +65,12 @@ esac
 if [ "$LANG_SEL" = c ]; then
     CANDIDATES="gcc clang cc"
     COMPILER=${CC:-}
-    FLAGS="-Wall"
+    FLAGS="-x c -Wall"      # -x forces C, so the [c|cpp] override works with any extension
     LIBS="-lm"
 else
     CANDIDATES="g++ clang++ c++"
     COMPILER=${CXX:-}
-    FLAGS="-std=c++17 -Wall"
+    FLAGS="-x c++ -std=c++17 -Wall"   # -x forces C++, so the [c|cpp] override works with any extension
     LIBS=""
 fi
 if [ -z "$COMPILER" ]; then
@@ -130,7 +130,9 @@ watchdog=$!
 
 { wait "$pid"; } 2>/dev/null
 rc=$?
-kill "$watchdog" 2>/dev/null
+# Let the watchdog notice the program is gone and exit on its own (no stray process,
+# and no signal, so the terminal stays clean).
+wait "$watchdog" 2>/dev/null
 
 if [ -f "$TMP/timeout" ]; then
     echo "Time limit exceeded: stopped after ${TIME_LIMIT}s (probably an infinite loop)." >&2

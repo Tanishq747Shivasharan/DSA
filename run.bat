@@ -27,6 +27,11 @@ if not defined TIME_LIMIT set "TIME_LIMIT=5"
 if not defined MEM_MB set "MEM_MB=1024"
 if not defined OUT_MB set "OUT_MB=5"
 
+rem ---- The safety limits must be whole numbers ----
+echo(%TIME_LIMIT%| findstr /R "^[0-9][0-9]*$" >nul 2>nul || goto badnum
+echo(%MEM_MB%| findstr /R "^[0-9][0-9]*$" >nul 2>nul || goto badnum
+echo(%OUT_MB%| findstr /R "^[0-9][0-9]*$" >nul 2>nul || goto badnum
+
 if not exist "%SRC%" goto nosrc
 if not exist "%IN%" goto noinput
 
@@ -74,12 +79,12 @@ type nul > "%OUT%"
 
 if "%LANGSEL%"=="c" goto buildc
 
-%COMPILER% -std=c++17 -Wall "%SRC%" -o "%EXE%"
+%COMPILER% -x c++ -std=c++17 -Wall "%SRC%" -o "%EXE%"
 set "RC=%ERRORLEVEL%"
 goto built
 
 :buildc
-%COMPILER% -Wall "%SRC%" -o "%EXE%" -lm
+%COMPILER% -x c -Wall "%SRC%" -o "%EXE%" -lm
 set "RC=%ERRORLEVEL%"
 
 :built
@@ -129,6 +134,10 @@ exit /b 2
 
 :badlang
 echo Error: language must be 'c' or 'cpp' (got '%LANGOPT%'). 1>&2
+exit /b 2
+
+:badnum
+echo Error: TIME_LIMIT, MEM_MB and OUT_MB must be whole numbers. 1>&2
 exit /b 2
 
 :unknownlang
