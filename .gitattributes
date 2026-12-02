@@ -1,0 +1,5 @@
+# Keep line endings correct on every OS, so Git never corrupts these scripts.
+#   run.sh  must be LF  (a CRLF shebang breaks bash with "bad interpreter")
+#   run.bat must be CRLF
+*.sh text eol=lf
+*.bat text eol=crlf
